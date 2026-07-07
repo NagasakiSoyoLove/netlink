@@ -26,7 +26,14 @@ except ImportError:
 
 # ==================== 配置 ====================
 APP_NAME = "CampusNetLogin"
-CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+if getattr(sys, 'frozen', False):
+    # PyInstaller 打包后的 EXE 模式：config 存到 %APPDATA%
+    CONFIG_DIR = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), APP_NAME)
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    CONFIG_FILE = os.path.join(CONFIG_DIR, "config.json")
+else:
+    # 开发模式：存在脚本同目录
+    CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 
 # 校园网认证服务器地址
 AUTH_HOST = "http://172.16.154.130"
@@ -461,6 +468,20 @@ class CampusLoginApp:
         self.build_ui()
         self.sync_auto_start_checkbox()
         self.refresh_status()
+
+        # 窗口关闭时自动保存
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close)
+
+    def on_close(self):
+        """窗口关闭时自动保存凭据"""
+        if self.save_var.get():
+            username = self.entry_user.get().strip()
+            password = self.entry_pwd.get().strip()
+            if username and password:
+                save_config(username, password, self._auto_start)
+        else:
+            save_config("", "", self._auto_start)
+        self.root.destroy()
 
     # ---------- UI构建 ----------
 
